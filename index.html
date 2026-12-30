@@ -189,7 +189,7 @@
 
   // 우리 카운터: 이벤트 이름과 들어온 경로만 보내요. 생년월일·시간·결과는 절대 안 보내요. URL/KEY가 비면 꺼져 있어요.
   // KEY는 Supabase anon(공개) 키만. supabase/saju_counter.sql 이 이 키로는 한 줄 넣기만 되게 막아요.
-  var COUNTER = { URL: '', KEY: '' };
+  var COUNTER = { URL: 'https://fofgulfyrbekirujfjkz.supabase.co', KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZvZmd1bGZ5cmJla2lydWpmamt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMDAyMjIsImV4cCI6MjExMDY3NjIyMn0.5EwhSmxv465OJxVt2PDgflZMCAstRuTEvB2gctaxqRM' };
   var SOURCE = (function(){
     var u = '', r = '';
     try{ u = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase(); }catch(e){}
