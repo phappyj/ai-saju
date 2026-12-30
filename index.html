@@ -156,7 +156,7 @@
 
   <footer>
     본 서비스는 오락·참고 목적의 간이 계산입니다. 절기 시각을 날짜 단위로 근사해
-    실제 만세력과 하루 안팎 차이가 날 수 있습니다.<br>
+    실제 만세력과 하루 안팎 차이가 날 수 있습니다. 23시는 다음 날 자시로 봅니다.<br>
     법률·의료·재무 상담을 대체하지 않으며, 중요한 결정은 전문가와 상의하세요.
   </footer>
 </div>
@@ -186,6 +186,31 @@
     [1,6,1],[2,4,2],[3,6,3],[4,5,4],[5,6,5],[6,6,6],
     [7,7,7],[8,8,8],[9,8,9],[10,8,10],[11,7,11],[12,7,0]
   ];
+
+  // 우리 카운터: 이벤트 이름과 들어온 경로만 보내요. 생년월일·시간·결과는 절대 안 보내요. URL/KEY가 비면 꺼져 있어요.
+  // KEY는 Supabase anon(공개) 키만. supabase/saju_counter.sql 이 이 키로는 한 줄 넣기만 되게 막아요.
+  var COUNTER = { URL: '', KEY: '' };
+  var SOURCE = (function(){
+    var u = '', r = '';
+    try{ u = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase(); }catch(e){}
+    try{ r = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ''; }catch(e){}
+    var s = u || r;
+    if(!s || (r === location.hostname && !u)) return 'direct';
+    if(/youtube|youtu\.be/.test(s)) return 'youtube';
+    if(/instagram/.test(s)) return 'instagram';
+    return 'other';
+  })();
+  function count(event){
+    if(!COUNTER.URL || !COUNTER.KEY || !window.fetch) return;
+    try{
+      fetch(COUNTER.URL.replace(/\/$/, '') + '/rest/v1/saju_events', {
+        method:'POST', keepalive:true, mode:'cors', credentials:'omit', referrerPolicy:'no-referrer',
+        headers:{ 'Content-Type':'application/json', apikey:COUNTER.KEY, Authorization:'Bearer ' + COUNTER.KEY, Prefer:'return=minimal' },
+        body: JSON.stringify({ event:event, source:SOURCE })
+      }).catch(function(){});
+    }catch(e){}
+  }
+  count('saju_view');
 
   function bump(key){
     try{
@@ -223,7 +248,7 @@
     var yearP = pillar(yearIdx % 10, yearIdx % 12);
 
     // 월주: 절기 근사로 월지 결정
-    var monthBranch = 1; // 소한 전이면 축월
+    var monthBranch = 0; // 1월 소한(1/6 근사) 전이면 아직 전년 자월(子月)
     for(var i=0; i<JEOLGI.length; i++){
       var jm = JEOLGI[i][0], jd = JEOLGI[i][1];
       if(m > jm || (m === jm && d >= jd)) monthBranch = JEOLGI[i][2];
@@ -232,16 +257,18 @@
     var monthOffset = ((monthBranch - 2) % 12 + 12) % 12;
     var monthP = pillar((inStem + monthOffset) % 10, monthBranch);
 
-    // 일주: 1900-01-01 갑술일(index 50) 기준 60갑자 순환
+    // 일주: 1900-01-01 갑술일(甲戌, 60갑자 index 10) 기준 순환
     var days = Math.round((Date.UTC(y, m-1, d) - Date.UTC(1900, 0, 1)) / 86400000);
-    var dayIdx = ((50 + days) % 60 + 60) % 60;
+    var dayIdx = ((10 + days) % 60 + 60) % 60;
     var dayP = pillar(dayIdx % 10, dayIdx % 12);
 
     // 시주 (선택)
     var hourP = null;
     if(hour !== null){
       var hb = Math.floor(((hour + 1) % 24) / 2);
-      var jaStem = (dayP.stem % 5) * 2; // 자시 천간
+      // 23시는 다음 날 자시로 보고 다음 날 일간으로 시주 천간을 정해요 (일주는 그날 그대로, 야자시 방식)
+      var stemDay = hour === 23 ? (dayP.stem + 1) % 10 : dayP.stem;
+      var jaStem = (stemDay % 5) * 2; // 자시 천간
       hourP = pillar((jaStem + hb) % 10, hb);
     }
     return { year:yearP, month:monthP, day:dayP, hour:hourP };
@@ -258,16 +285,17 @@
   ];
 
   // 2027 정미년: 천간 정(화), 지지 미(토)
+  // 키는 sipsungOf 값과 같아요: 0 비겁, 1 식상, 2 재성, 3 관성, 4 인성
   var LINES = {
-    0: [ // 일간이 2027년을 생함 (식상운)
+    1: [ // 일간이 2027년을 생함 (식상운)
       "쌓아 둔 재능이 밖으로 나오는 해, 표현할수록 기회가 붙습니다.",
       "아이디어가 결과물로 바뀌는 해, 일단 내놓는 쪽이 이깁니다."
     ],
-    1: [ // 비겁운
+    0: [ // 비겁운
       "내 페이스를 지키며 동료와 함께 커지는 해입니다.",
       "혼자보다 함께할 때 추진력이 두 배가 되는 해입니다."
     ],
-    2: [ // 인성운 (2027이 나를 생함)
+    4: [ // 인성운 (2027이 나를 생함)
       "도움과 배움이 들어와 한 단계 올라서는 해입니다.",
       "쉬면서 채우는 만큼 다음 도약이 커지는 해입니다."
     ],
@@ -275,19 +303,20 @@
       "책임이 늘지만 그만큼 자리가 단단해지는 해입니다.",
       "규칙과 마감을 내 편으로 만들면 인정받는 해입니다."
     ],
-    4: [ // 재성운 (내가 2027을 극함)
+    2: [ // 재성운 (내가 2027을 극함)
       "현실 감각이 빛나서 실속을 챙기기 좋은 해입니다.",
       "벌인 일을 돈과 결과로 바꾸는 힘이 강한 해입니다."
     ]
   };
   var WHY = {
-    0:"2027년 정미년(丁未)의 화·토 기운이 내 일간이 만들어 내는 흐름이라, 표현과 결과물 쪽으로 운이 열립니다.",
-    1:"2027년 정미년(丁未)의 기운이 내 일간과 같은 편이라, 사람과 함께 움직일 때 힘이 붙는 흐름입니다.",
-    2:"2027년 정미년(丁未)의 기운이 내 일간을 북돋아 주는 흐름이라, 배움과 도움을 받기 좋은 해입니다.",
+    1:"2027년 정미년(丁未)의 화·토 기운이 내 일간이 만들어 내는 흐름이라, 표현과 결과물 쪽으로 운이 열립니다.",
+    0:"2027년 정미년(丁未)의 기운이 내 일간과 같은 편이라, 사람과 함께 움직일 때 힘이 붙는 흐름입니다.",
+    4:"2027년 정미년(丁未)의 기운이 내 일간을 북돋아 주는 흐름이라, 배움과 도움을 받기 좋은 해입니다.",
     3:"2027년 정미년(丁未)의 기운이 내 일간에게 과제를 주는 흐름이라, 맡은 일을 해낼수록 신뢰가 쌓입니다.",
-    4:"내 일간이 2027년 정미년(丁未)의 기운을 다스리는 흐름이라, 계획한 일을 실속 있게 거두기 좋습니다."
+    2:"내 일간이 2027년 정미년(丁未)의 기운을 다스리는 흐름이라, 계획한 일을 실속 있게 거두기 좋습니다."
   };
 
+  window.SAJU_TEST = { calc: calc, sipsungOf: sipsungOf, LINES: LINES };
   var lastCardText = "";
 
   document.getElementById("goBtn").addEventListener("click", function(){
@@ -299,7 +328,7 @@
     var hour = hv === "" ? null : +hv;
 
     var p = calc(y, m, d, hour);
-    bump("saju_generations");
+    bump("saju_generations"); count('saju_result');
 
     // 사주 여덟 글자
     var cols = [
@@ -363,7 +392,7 @@
 
   document.getElementById("shareBtn").addEventListener("click", function(){
     if(!lastCardText) return;
-    bump("saju_share_clicks");
+    bump("saju_share_clicks"); count('saju_share');
     if(navigator.share){
       navigator.share({ title:"내 2027년 신년운세 한 줄", text:lastCardText }).catch(function(){});
     } else {
@@ -372,7 +401,7 @@
   });
   document.getElementById("copyBtn").addEventListener("click", function(){
     if(!lastCardText) return;
-    bump("saju_copy_clicks");
+    bump("saju_copy_clicks"); count('saju_copy');
     copyText(lastCardText, "결과 카드 텍스트가 복사됐어요.");
   });
   function copyText(text, msg){
@@ -390,7 +419,7 @@
   }
 
   document.getElementById("demandBtn").addEventListener("click", function(){
-    bump("saju_demand_clicks");
+    bump("saju_demand_clicks"); count('saju_demand_click');
     this.disabled = true;
     this.textContent = "신청 완료 ✓ 열리면 알려드릴게요";
     toast("관심 감사합니다. 상세 리포트가 열리면 이 페이지에서 안내할게요.");
