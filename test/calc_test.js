@@ -3,7 +3,8 @@
 // The page uses date-level 절기 (no time of day), so the year and month pillars may differ on a term's first day or the day before. The day and hour pillars must always match.
 const fs = require('fs'), path = require('path');
 const { JSDOM } = require('jsdom');
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const live = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const html = live.replace(/var COUNTER = \{[^}]*\};/, "var COUNTER = { URL: '', KEY: '' };");
 const sent = [];
 const dom = new JSDOM(html, { url: 'https://phappyj.github.io/ai-saju/', referrer: 'https://m.youtube.com/', runScripts: 'dangerously', pretendToBeVisual: true,
   beforeParse(w) { w.fetch = (u, i) => { sent.push({ u, i, body: JSON.parse(i.body) }); return Promise.resolve({ ok: true }); }; w.HTMLElement.prototype.scrollIntoView = () => {}; } });
